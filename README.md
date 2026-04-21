@@ -1,108 +1,103 @@
-# Movie Recommender
+# 🎬 Agentic Movie Recommender
 
-Your task is to implement `get_recommendation()` in `llm.py`. The function receives a user's movie preferences and watch history, calls an LLM, and returns a movie recommendation.
+A conversational movie recommendation system that combines semantic search with a large language model (LLM) to suggest films tailored to your preferences and watch history.
 
 ---
 
-## What to submit
+## What It Is
 
-Submit a **zip file** containing at minimum:
+This project is a hybrid **RAG (Retrieval-Augmented Generation)** pipeline built with FastAPI. It takes a user's free-text movie preferences and watch history, retrieves a shortlist of relevant candidates from a dataset of 1,000 top-rated TMDB movies, and passes them to an LLM (Gemma 4 31B via Ollama) to generate a personalised recommendation with a compelling description.
 
-- `llm.py` — your implementation
-- `requirements.txt` — any packages your code needs (one per line, e.g. `ollama`, `pandas`)
+The system avoids recommending movies the user has already seen and returns a structured JSON response containing the TMDB ID and a custom blurb explaining why the movie is a good fit.
 
-You may include additional files (e.g. helper modules, data files) if your implementation needs them. Do not include your `.env` file, the `.venv/` folder, or `__pycache__`. Keep the zip under **10 MB**.
+---
 
-**Do NOT hard-code your API key.** The grader will inject `OLLAMA_API_KEY` at run time. Read it from the environment:
+## How It Works
 
-```python
-os.environ["OLLAMA_API_KEY"]   # good
-os.getenv("OLLAMA_API_KEY")    # also fine
+1. **Candidate Retrieval** — The top movies are filtered from `tmdb_top1000_movies.csv` by vote count. Movie metadata (title, year, genres, overview) is assembled into a prompt context.
+2. **Prompt Construction** — User preferences and watch history are injected into a structured prompt that instructs the LLM to pick exactly one movie from the candidate list.
+3. **LLM Call** — The prompt is sent to `gemma4:32b-cloud` via the [Ollama](https://ollama.com) API using your `OLLAMA_API_KEY`.
+4. **Structured Output** — The LLM responds with a JSON object containing:
+   - `tmdbid` — the TMDB ID of the recommended movie
+   - `description` — a personalised blurb (≤500 chars) explaining why it matches
+
+---
+
+## Tech Stack
+
+| Component | Technology |
+|-----------|------------|
+| API framework | FastAPI + Uvicorn |
+| Data handling | pandas |
+| LLM | Gemma 4 31B via Ollama cloud |
+| Embeddings (optional) | sentence-transformers |
+| Language | Python 3.10+ |
+
+---
+
+## How to Run
+
+### 1. Clone the repo
+
+```bash
+git clone https://github.com/shrikargit7/agentic-movie-recommender.git
+cd agentic-movie-recommender
 ```
 
-If you need additional environment variables (e.g. a key for TMDB), list them in a comment at the top of `llm.py`.
-
----
-
-## Setup
+### 2. Set up a virtual environment
 
 ```bash
 python -m venv .venv
-source .venv/bin/activate      # Windows: .venv\Scripts\activate
+source .venv/bin/activate        # macOS/Linux
+# .venv\Scripts\activate         # Windows
 pip install -r requirements.txt
 ```
 
-If you add packages, add them to `requirements.txt` — one package name per line:
+### 3. Set your Ollama API key
 
-```
-ollama
-pandas
-requests
-```
-
-You can also pin versions if needed: `ollama>=0.4.0`. The grader runs `pip install -r requirements.txt` before calling your code.
-
----
-
-## Development workflow
-
-Get a free API key at [ollama.com/settings/keys](https://ollama.com/settings/keys), then prefix it on any command you run:
-
-```bash
-OLLAMA_API_KEY=your_key_here python llm.py --preferences "I want a funny, light, action-packed movie." --history "The Dark Knight Rises"
-```
-
-Omit either flag and you'll be prompted interactively:
-
-```bash
-OLLAMA_API_KEY=your_key_here python llm.py
-# Preferences: I love sci-fi thrillers
-# Watch history (optional): Inception
-```
-
-When you're happy with the output, run the test suite:
-
-```bash
-OLLAMA_API_KEY=your_key_here python test.py
-```
-
-If you'd rather not type the key every time, you can export it for your current terminal session:
+Get a free key at [ollama.com/settings/keys](https://ollama.com/settings/keys), then:
 
 ```bash
 export OLLAMA_API_KEY=your_key_here
-python test.py   # key is picked up automatically
 ```
 
-This checks that your `get_recommendation()` returns a valid response: correct keys, a `tmdb_id` from the candidate list, no repeats from watch history, and within the time limit.
+### 4. Run from the command line
+
+```bash
+python llm.py --preferences "I want a funny, light, action-packed movie." --history "The Dark Knight Rises"
+```
+
+Or run interactively (omit the flags and you'll be prompted):
+
+```bash
+python llm.py
+```
+
+### 5. Run the test suite
+
+```bash
+python test.py
+```
+
+This verifies that `get_recommendation` returns a valid response — correct keys, a TMDB ID from the candidate list, no repeats from watch history, and within the time limit.
 
 ---
 
-## The function signature
+## Project Structure
 
-```python
-def get_recommendation(preferences: str, history: list[str], history_ids: list[int] = []) -> dict:
-    ...
 ```
-
-| Argument | Type | Description |
-|---|---|---|
-| `preferences` | `str` | Free-text description of what the user wants to watch |
-| `history` | `list[str]` | Movie titles the user has already seen |
-| `history_ids` | `list[int]` | TMDB IDs corresponding to `history` |
-
-Return a `dict` with:
-
-| Key | Type | Description |
-|---|---|---|
-| `tmdb_id` | `int` | Must be from the candidate list in `TOP_MOVIES` |
-| `description` | `str` | A short pitch (≤500 chars) explaining why this movie fits |
+agentic-movie-recommender/
+├── llm.py                      # Core recommendation logic
+├── test.py                     # Test suite
+├── requirements.txt            # Python dependencies
+├── tmdb_top1000_movies.csv     # Movie dataset (TMDB top 1000)
+├── AGENTS.md                   # Agent instructions
+└── README.md
+```
 
 ---
 
-## Ideas for improvement
+## Notes
 
-- Expand the candidate pool beyond the top 5 (filter by genre first, then rank).
-- Include more metadata in the prompt (genres, cast, keywords).
-- Use watch history to steer away from similar movies.
-- Try chain-of-thought or few-shot prompting.
-- Cache responses for repeated inputs to stay under the time limit.
+- Do **not** hard-code your API key. The system reads `OLLAMA_API_KEY` from the environment at runtime.
+- Do **not** include your `.env` file or `.venv/` folder if submitting a zip.
